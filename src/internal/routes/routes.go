@@ -6,10 +6,11 @@ import (
 	"strings"
 	"time"
 
-	commentHandlers "sf/src/internal/handlers/comment"
-	serviceHandlers "sf/src/internal/handlers/service"
-	summaryHandlers "sf/src/internal/handlers/summary"
-	versionHandlers "sf/src/internal/handlers/summary_version"
+	commentHandlers     "sf/src/internal/handlers/comment"
+	featureListHandlers "sf/src/internal/handlers/feature_list"
+	serviceHandlers     "sf/src/internal/handlers/service"
+	summaryHandlers     "sf/src/internal/handlers/summary"
+	versionHandlers     "sf/src/internal/handlers/summary_version"
 	"sf/src/internal/logger"
 	"sf/src/internal/utils"
 
@@ -54,6 +55,18 @@ func NewRouter() http.Handler {
 	r.Route("/summary-versions", func(r chi.Router) {
 		r.Use(jwtMiddleware)
 		r.Get("/", versionHandlers.ListHandler)
+	})
+
+	r.Route("/feature-lists", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", featureListHandlers.GetHandler)
+		r.Post("/generate", featureListHandlers.GenerateHandler)
+		r.Post("/{id}/approve", featureListHandlers.ApproveHandler)
+	})
+
+	r.Route("/feature-list-versions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", featureListHandlers.ListVersionsHandler)
 	})
 
 	return r

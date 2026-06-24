@@ -10,7 +10,6 @@ import (
 	"os"
 
 	dbsummary "sf/src/internal/db/summary"
-	dbversion "sf/src/internal/db/summary_version"
 	"sf/src/internal/utils"
 
 	"github.com/go-chi/chi/v5"
@@ -80,6 +79,11 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	changeReason := "regenerated"
+	if req.Comment != "" {
+		changeReason = "user_comment"
+	}
+
 	s, err := dbsummary.Create(r.Context(), dbsummary.CreateParams{
 		ServiceID:        req.ServiceID,
 		Content:          content,
@@ -89,22 +93,11 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		PromptTokens:     &promptTok,
 		CompletionTokens: &completionTok,
 		Model:            "gemini",
+		ChangeReason:     changeReason,
 	})
 	if err != nil {
 		utils.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
-	}
-
-	if req.Comment != "" {
-		dbversion.Create(r.Context(), dbversion.CreateParams{
-			SummaryID:    s.SummaryID,
-			Content:      s.Content,
-			Version:      s.Version,
-			ChangeReason: "user_comment",
-			PromptUsed:   prompt,
-			TotalTokens:  &total,
-			Model:        "gemini",
-		})
 	}
 
 	utils.WriteJSON(w, http.StatusCreated, s)
