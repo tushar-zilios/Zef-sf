@@ -12,7 +12,8 @@ type Config struct {
 	JWTSecret          string
 	JWTExpirationHours int
 	Port               string
-	GeminiAPIKey       string
+	VertexProjectID    string
+	VertexLocation     string
 }
 
 func Load() (*Config, error) {
@@ -35,6 +36,7 @@ func Load() (*Config, error) {
 		JWTSecret:          os.Getenv("JWT_SECRET"),
 		JWTExpirationHours: expHours,
 		Port:               port,
-		GeminiAPIKey:       os.Getenv("GEMINI_API_KEY"),
+		VertexProjectID:    os.Getenv("VERTEX_PROJECT_ID"),
+		VertexLocation:     os.Getenv("VERTEX_LOCATION"),
 	}, nil
 }

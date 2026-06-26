@@ -1,0 +1,5 @@
+.env
+logs/
+*.log
+sf
+README.md

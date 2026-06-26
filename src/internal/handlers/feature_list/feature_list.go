@@ -1,14 +1,11 @@
 package featurelist
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
 
+	geminiclient "sf/src/internal/gemini"
 	dbfl "sf/src/internal/db/feature_list"
 	dbflv "sf/src/internal/db/feature_list_version"
 	"sf/src/internal/utils"
@@ -42,8 +39,7 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiKey := os.Getenv("GEMINI_API_KEY")
-	if apiKey == "" || req.SummaryContent == "" {
+	if !geminiclient.Available() || req.SummaryContent == "" {
 		fl, err := dbfl.Create(r.Context(), dbfl.CreateParams{
 			ProjectID: req.ProjectID,
 			Status:    "pending",
@@ -58,7 +54,16 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prompt := buildPrompt(req.ServiceName, req.SummaryContent, req.Comment)
-	rawJSON, total, err := callGeminiJSON(r.Context(), apiKey, prompt)
+	rawText, total, err := geminiclient.GenerateJSON(r.Context(), prompt)
+	if err == nil {
+		rawText = stripMarkdown(rawText)
+	}
+	var rawJSON json.RawMessage
+	if err == nil {
+		if jsonErr := json.Unmarshal([]byte(rawText), &rawJSON); jsonErr != nil {
+			err = fmt.Errorf("gemini returned invalid JSON: %w — raw: %s", jsonErr, rawText)
+		}
+	}
 	if err != nil {
 		dbfl.Create(r.Context(), dbfl.CreateParams{
 			ProjectID:  req.ProjectID,
@@ -152,68 +157,6 @@ Generate 6-12 features. Be specific and technical.`
 	return p
 }
 
-type geminiRequest struct {
-	Contents []geminiContent `json:"contents"`
-}
-type geminiContent struct {
-	Parts []geminiPart `json:"parts"`
-}
-type geminiPart struct {
-	Text string `json:"text"`
-}
-type geminiResponse struct {
-	Candidates []struct {
-		Content geminiContent `json:"content"`
-	} `json:"candidates"`
-	UsageMetadata struct {
-		TotalTokenCount int `json:"totalTokenCount"`
-	} `json:"usageMetadata"`
-}
-
-func callGeminiJSON(ctx context.Context, apiKey, prompt string) (json.RawMessage, int, error) {
-	reqBody, _ := json.Marshal(geminiRequest{
-		Contents: []geminiContent{{Parts: []geminiPart{{Text: prompt}}}},
-	})
-	model := os.Getenv("GEMINI_MODEL")
-	if model == "" {
-		model = "gemini-2.5-flash"
-	}
-	url := "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(reqBody))
-	if err != nil {
-		return nil, 0, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer resp.Body.Close()
-
-	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("gemini %d: %s", resp.StatusCode, string(raw))
-	}
-
-	var gr geminiResponse
-	if err := json.Unmarshal(raw, &gr); err != nil {
-		return nil, 0, err
-	}
-	if len(gr.Candidates) == 0 || len(gr.Candidates[0].Content.Parts) == 0 {
-		return nil, 0, fmt.Errorf("empty gemini response")
-	}
-
-	text := gr.Candidates[0].Content.Parts[0].Text
-	// Strip markdown code fences if present
-	text = stripMarkdown(text)
-
-	var snapshot json.RawMessage
-	if err := json.Unmarshal([]byte(text), &snapshot); err != nil {
-		return nil, 0, fmt.Errorf("gemini returned invalid JSON: %w — raw: %s", err, text)
-	}
-	return snapshot, gr.UsageMetadata.TotalTokenCount, nil
-}
 
 func stripMarkdown(s string) string {
 	// Remove ```json ... ``` or ``` ... ```
