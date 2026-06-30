@@ -1,0 +1,431 @@
+{
+    "project": {
+        "name": "[FILL: project name]",
+        "description": "[FILL: short description]",
+        "type": "[CHOOSE: web-app | mobile-app | api-service | cli-tool | library | monorepo]",
+        "language": "[FILL: e.g. TypeScript, Go, Python, Rust]",
+        "established": "[FILL: YYYY-MM-DD]"
+    },
+
+    "tech_stack": {
+        "backend": {
+            "language": "Go",
+            "framework": "Gin",
+            "runtime": "Go 1.22"
+        },
+        "frontend": {
+            "framework": "React",
+            "meta_framework": "Next.js",
+            "language": "TypeScript"
+        },
+        "database": {
+            "type": "PostgreSQL",
+            "orm": "Prisma"
+        },
+        "package_manager": "pnpm",
+        "runtime_environment": "Node 20",
+        "deployment_target": "Docker"
+    },
+
+    "architecture": {
+        "pattern": "[CHOOSE: Clean Architecture | MVC | Hexagonal | Modular Monolith | Microservices | Layered]",
+        "backend_pattern": "[CHOOSE: Clean Architecture | MVC | Hexagonal | Modular Monolith]",
+        "frontend_pattern": "[CHOOSE: Feature-based | Component-based | Atomic Design]",
+        "dependency_rules": [
+            "Inner layers must not depend on outer layers",
+            "Controllers must not contain business logic",
+            "Cross-feature imports are not allowed — use shared modules only",
+            "No circular dependencies between modules"
+        ],
+        "notes": "[FILL: any custom architecture decisions]"
+    },
+
+    "folder_structure": {
+        "backend": {
+            "root": "[FILL: e.g. backend | server | api | src]",
+            "pattern": "[CHOOSE: feature-based | layer-based]",
+            "rules": [
+                "Each feature must have its own folder",
+                "Shared utilities must live in a dedicated common/shared module",
+                "No business logic in entry-point files (main, index, app)",
+                "Config and environment loading must live in a dedicated config module"
+            ]
+        },
+        "frontend": {
+            "root": "[FILL: e.g. frontend | client | web | src]",
+            "pattern": "[CHOOSE: feature-based | component-based]",
+            "rules": [
+                "Components grouped by feature",
+                "Shared/reusable components in a dedicated shared folder",
+                "Assets (fonts, icons, images) in a static or assets folder",
+                "No direct API calls from component files — use a service/hooks layer"
+            ]
+        },
+        "monorepo": {
+            "enabled": false,
+            "tool": "[CHOOSE: Turborepo | Nx | Lerna | pnpm workspaces | Bazel]",
+            "packages_root": "[FILL: e.g. packages | apps]"
+        }
+    },
+
+    "naming_conventions": {
+        "files": "[CHOOSE: snake_case | camelCase | kebab-case]",
+        "folders": "[CHOOSE: kebab-case | snake_case]",
+        "classes_structs": "PascalCase",
+        "interfaces_types": "PascalCase (no I prefix)",
+        "functions_methods": "camelCase",
+        "constants": "UPPER_SNAKE_CASE",
+        "variables": "camelCase",
+        "private_members": "[CHOOSE: _prefixed | no prefix (rely on access modifiers)]",
+        "boolean_variables": "must use is/has/can/should prefix (e.g. isLoading, hasError)",
+        "test_files": "[CHOOSE: *.test.ext | *.spec.ext | *_test.ext]",
+        "rules": [
+            "Names must be descriptive — no single-letter variables outside loop counters",
+            "No abbreviations unless universally understood (e.g. id, url, api, http)",
+            "Event handler functions prefixed with 'handle' (e.g. handleSubmit, handleClick)"
+        ]
+    },
+
+    "api_design": {
+        "style": "[CHOOSE: REST | GraphQL | gRPC | tRPC]",
+        "response_format": "JSON",
+        "base_path": "[FILL: e.g. /api]",
+        "versioning": "[CHOOSE: URL-based (/api/v1) | Header-based (API-Version: 1) | None]",
+        "pagination": {
+            "strategy": "[CHOOSE: offset-limit | cursor-based]",
+            "default_page_size": 20,
+            "max_page_size": 100
+        },
+        "response_envelope": {
+            "success": {
+                "data": "object | array",
+                "meta": "optional — pagination or extra context"
+            },
+            "error": {
+                "code": "string — machine-readable error code (e.g. USER_NOT_FOUND)",
+                "message": "string — human-readable description",
+                "details": "optional — field-level validation errors or extra context"
+            }
+        },
+        "http_status_codes": {
+            "200": "Successful GET / PUT / PATCH",
+            "201": "Successful POST (resource created)",
+            "204": "Successful DELETE (no body)",
+            "400": "Validation or bad request",
+            "401": "Unauthenticated",
+            "403": "Unauthorized (authenticated but forbidden)",
+            "404": "Resource not found",
+            "409": "Conflict (duplicate, stale update)",
+            "422": "Unprocessable entity",
+            "429": "Rate limit exceeded",
+            "500": "Internal server error"
+        },
+        "rules": [
+            "All list endpoints must support pagination",
+            "Never expose internal IDs in public APIs — use UUIDs or slugs",
+            "All mutating endpoints must be idempotent where possible",
+            "Deprecation must be communicated via response headers before removal"
+        ]
+    },
+
+    "data_modeling": {
+        "database_type": "[CHOOSE: PostgreSQL | MySQL | SQLite | MongoDB | DynamoDB | Redis]",
+        "orm_or_query_builder": "[FILL: e.g. Prisma, SQLAlchemy, GORM, Drizzle, TypeORM, or None]",
+        "migration_strategy": "[CHOOSE: versioned migration files | ORM auto-migration (dev only) | schema diffing tool]",
+        "naming_convention": {
+            "tables_collections": "snake_case, plural (e.g. user_accounts)",
+            "columns_fields": "snake_case",
+            "indexes": "idx_{table}_{column(s)} (e.g. idx_users_email)",
+            "foreign_keys": "fk_{table}_{referenced_table} (e.g. fk_orders_users)"
+        },
+        "primary_key_strategy": "[CHOOSE: UUID v4 | UUID v7 | ULID | Auto Increment Integer]",
+        "timestamps": {
+            "enabled": true,
+            "fields": ["created_at", "updated_at"],
+            "soft_delete_field": "[CHOOSE: deleted_at | omit if hard deletes only]"
+        },
+        "rules": [
+            "Never mutate migration files after they have been applied to any environment",
+            "All schema changes require a migration file — no manual DB edits",
+            "Sensitive fields (passwords, tokens) must never be stored in plain text",
+            "Large JSON blobs should be justified — prefer normalized columns"
+        ]
+    },
+
+    "error_handling": {
+        "backend_strategy": "[CHOOSE: wrapped errors with context | exception classes | result type (Ok/Err)]",
+        "frontend_strategy": "[CHOOSE: global error boundary | per-component try-catch | centralized error store]",
+        "rules": [
+            "Never swallow errors silently — always log or propagate",
+            "Domain errors must be distinguishable from infrastructure errors",
+            "Errors shown to users must never leak stack traces or internal details",
+            "All async operations must have error handling"
+        ],
+        "logging_required": true
+    },
+
+    "logging": {
+        "library": "[FILL: e.g. zap, slog, winston, pino, logrus, structlog]",
+        "format": "structured JSON in all non-development environments",
+        "log_levels": ["DEBUG", "INFO", "WARN", "ERROR"],
+        "level_per_environment": {
+            "development": "DEBUG",
+            "staging": "INFO",
+            "production": "WARN"
+        },
+        "required_fields_per_log": ["timestamp", "level", "service", "message", "trace_id"],
+        "sensitive_data_policy": [
+            "Never log passwords, tokens, or secrets",
+            "Truncate or mask PII (emails, phone numbers, SSNs) before logging",
+            "Never log full request/response bodies in production"
+        ],
+        "tracing": {
+            "enabled": "[CHOOSE: true | false]",
+            "strategy": "[CHOOSE: OpenTelemetry | custom trace_id propagation | none]"
+        }
+    },
+
+    "testing_strategy": {
+        "philosophy": "Test behavior, not implementation. Prefer integration tests over unit tests where boundaries are complex.",
+        "backend": {
+            "framework": "[FILL: e.g. Jest, Vitest, pytest, Go testing, RSpec, JUnit]",
+            "pattern": "[CHOOSE: table-driven tests | BDD (describe/it) | AAA (Arrange-Act-Assert)]",
+            "coverage_target": "[FILL: e.g. 70%]",
+            "test_types": {
+                "unit": "Pure business logic, utilities, transformations",
+                "integration": "Service + DB layer, external service boundaries",
+                "e2e": "[CHOOSE: enabled | disabled]",
+                "e2e_framework": "[FILL: e.g. Playwright, Cypress, Supertest, httptest]"
+            },
+            "mocking_strategy": "[CHOOSE: interface mocks | dependency injection | module mocking]"
+        },
+        "frontend": {
+            "framework": "[FILL: e.g. Jest, Vitest, Testing Library, Playwright]",
+            "pattern": "[CHOOSE: component tests + integration tests | BDD | snapshot testing]",
+            "coverage_target": "[FILL: e.g. 60%]",
+            "rules": [
+                "Test user-facing behavior, not internal component state",
+                "Avoid snapshot tests for logic-heavy components",
+                "Mock network requests at the boundary, not the component"
+            ]
+        },
+        "general_rules": [
+            "Tests must not depend on external services in CI (use mocks or test containers)",
+            "Tests must be deterministic — no time-dependent or order-dependent tests",
+            "Test file must live next to the file it tests, or in a parallel __tests__ folder",
+            "Flaky tests must be fixed or removed — never skipped indefinitely"
+        ]
+    },
+
+    "linting_and_formatting": {
+        "philosophy": "Formatting is non-negotiable and fully automated. Linting catches bugs, not style.",
+        "backend": {
+            "formatter": "[FILL: e.g. gofmt, black, rustfmt, prettier, standardrb]",
+            "linter": "[FILL: e.g. golangci-lint, ruff, clippy, eslint, rubocop]",
+            "config_file": "[FILL: e.g. .golangci.yml, pyproject.toml, .eslintrc.json]"
+        },
+        "frontend": {
+            "formatter": "[CHOOSE: Prettier | Biome | dprint]",
+            "linter": "[CHOOSE: ESLint | Biome | oxlint]",
+            "config_file": "[FILL: e.g. .prettierrc, biome.json, eslint.config.js]"
+        },
+        "rules": [
+            "Formatting must be enforced in CI — PRs with unformatted code must fail",
+            "Lint rules must not be disabled inline without a comment explaining why",
+            "All config files must be committed to the repository",
+            "Editor config (.editorconfig) must be included for cross-editor consistency"
+        ]
+    },
+
+    "security_guidelines": {
+        "authentication_strategy": "[CHOOSE: JWT (stateless) | Session-based (stateful) | OAuth2 / OIDC | API keys]",
+        "authorization_pattern": "[CHOOSE: RBAC | ABAC | ACL | Ownership-based]",
+        "input_validation": {
+            "required": true,
+            "strategy": "[CHOOSE: schema validation library | manual validation | both]",
+            "library": "[FILL: e.g. Zod, Joi, Pydantic, class-validator, go-playground/validator]"
+        },
+        "password_storage": "[CHOOSE: bcrypt | argon2id | scrypt]",
+        "sensitive_data_rules": [
+            "All secrets must come from environment variables — never hardcoded",
+            "No secrets in version control, including .env files",
+            "All data in transit must use TLS 1.2+",
+            "Sensitive data at rest must be encrypted",
+            "CORS must be explicitly configured — no wildcard origins in production"
+        ],
+        "dependency_security": [
+            "Run dependency vulnerability scans in CI (e.g. npm audit, govulncheck, pip-audit, trivy)",
+            "No dependencies with known critical CVEs may be merged",
+            "Lock files must be committed and kept up to date"
+        ]
+    },
+
+    "performance_rules": {
+        "avoid_n_plus_one_queries": true,
+        "pagination_required_for_lists": true,
+        "max_payload_size_mb": 5,
+        "caching": {
+            "strategy": "[CHOOSE: in-memory | Redis | CDN edge | none]",
+            "cache_headers_required_for_static_assets": true
+        },
+        "rules": [
+            "Database queries must use indexes for all filter/sort columns",
+            "No synchronous blocking operations on the main thread (frontend)",
+            "Long-running tasks must be offloaded to a background queue",
+            "Bundle size budgets must be defined and enforced for frontend apps"
+        ]
+    },
+
+    "environment_and_secrets": {
+        "strategy": "[CHOOSE: .env files (local only) | secrets manager | vault | platform env vars]",
+        "secrets_manager": "[FILL: e.g. AWS Secrets Manager, HashiCorp Vault, Doppler, GCP Secret Manager, or none]",
+        "env_files": {
+            "committed_to_repo": [".env.example"],
+            "never_committed": [".env", ".env.local", ".env.production", ".env.staging"],
+            "rule": ".env.example must be kept in sync with all required variables — no undocumented keys"
+        },
+        "environments": ["development", "staging", "production"],
+        "environment_promotion": "[CHOOSE: manual promotion | automated via CI/CD pipeline]",
+        "config_validation": {
+            "enabled": true,
+            "rule": "Application must validate all required environment variables at startup and fail fast if any are missing"
+        },
+        "rules": [
+            "No environment-specific logic in business code — use config abstraction",
+            "All secrets must be rotated on suspected compromise immediately",
+            "Production secrets must have access audit logs enabled"
+        ]
+    },
+
+    "dependency_management": {
+        "philosophy": "Prefer standard library and well-maintained dependencies. Every dependency is a liability.",
+        "lockfile": {
+            "required": true,
+            "rule": "Lock files must always be committed and must never be manually edited"
+        },
+        "adding_dependencies": {
+            "approval_required": "[CHOOSE: yes — requires review | no — developer discretion]",
+            "checklist": [
+                "Is it actively maintained (last release within 12 months)?",
+                "Does it have an appropriate open-source license?",
+                "Is there a lighter-weight alternative in the standard library?",
+                "Has it been scanned for known vulnerabilities?"
+            ]
+        },
+        "update_policy": "[CHOOSE: automated PRs via Dependabot/Renovate | manual monthly review | ad-hoc]",
+        "update_tool": "[FILL: e.g. Dependabot, Renovate, or none]",
+        "peer_dependencies": "Must be explicitly declared and documented",
+        "rules": [
+            "No dependencies with GPL licenses in proprietary projects without legal sign-off",
+            "Dev dependencies must never be bundled into production builds",
+            "Unused dependencies must be removed"
+        ]
+    },
+
+    "ci_cd": {
+        "platform": "[CHOOSE: GitHub Actions | GitLab CI | CircleCI | Bitbucket Pipelines | Jenkins | Buildkite]",
+        "pipeline_stages": ["lint", "format-check", "test", "build", "security-scan", "deploy"],
+        "required_checks_before_merge": [
+            "All tests pass",
+            "Linting passes",
+            "Format check passes",
+            "No new high/critical security vulnerabilities",
+            "Build succeeds"
+        ],
+        "deployment_strategy": {
+            "staging": "[CHOOSE: auto-deploy on merge to main | manual trigger]",
+            "production": "[CHOOSE: manual approval gate | auto-deploy with canary | auto-deploy]"
+        },
+        "artifact_storage": "[FILL: e.g. Docker Hub, GHCR, ECR, Artifact Registry, or none]",
+        "container": {
+            "enabled": "[CHOOSE: true | false]",
+            "base_image_policy": "Use official minimal base images (e.g. alpine, distroless). Pin to a specific version — never use :latest in production.",
+            "image_scanning": "[CHOOSE: Trivy | Snyk | Docker Scout | none]"
+        },
+        "rules": [
+            "CI must run on every pull request — no merging without a passing pipeline",
+            "CI configuration must be reviewed like application code",
+            "Secrets must never be printed in CI logs",
+            "Deploy jobs must be idempotent — safe to re-run"
+        ]
+    },
+
+    "branching_strategy": {
+        "model": "[CHOOSE: GitHub Flow (main + feature branches) | GitFlow | Trunk-based Development]",
+        "main_branch": "main",
+        "branch_naming": "[CHOOSE: {type}/{ticket-id}-short-description | {type}/short-description]",
+        "branch_types": {
+            "feature": "feat/",
+            "bugfix": "fix/",
+            "hotfix": "hotfix/",
+            "chore": "chore/",
+            "release": "release/"
+        },
+        "commit_message_format": "[CHOOSE: Conventional Commits | free-form]",
+        "conventional_commits": {
+            "types": ["feat", "fix", "docs", "style", "refactor", "test", "chore", "perf", "ci", "build", "revert"],
+            "format": "<type>(<optional scope>): <description>",
+            "examples": [
+                "feat(auth): add refresh token rotation",
+                "fix(api): correct pagination offset calculation",
+                "chore(deps): update lodash to 4.17.21"
+            ],
+            "breaking_change": "Append '!' after type or add 'BREAKING CHANGE:' footer"
+        },
+        "pull_request_rules": [
+            "PRs must be focused — one concern per PR",
+            "PR description must explain the why, not just the what",
+            "At least one approval required before merge",
+            "Author must not self-merge (unless solo project)",
+            "Resolved conversations must be acknowledged before merge"
+        ]
+    },
+
+    "documentation_rules": {
+        "api_docs": "[CHOOSE: OpenAPI / Swagger | Postman collection | GraphQL introspection | none]",
+        "api_docs_generation": "[CHOOSE: code-first (auto-generated) | spec-first | manual]",
+        "readme_required": true,
+        "readme_must_include": [
+            "Project overview and purpose",
+            "Prerequisites and setup instructions",
+            "How to run locally",
+            "How to run tests",
+            "Environment variable reference (or link to .env.example)",
+            "Deployment instructions or link to runbook"
+        ],
+        "inline_comments": {
+            "required_for": "Non-obvious logic, workarounds, and business rule implementations",
+            "avoid": "Comments that restate what the code already clearly says"
+        },
+        "public_functions_docstrings": true,
+        "adr": {
+            "enabled": "[CHOOSE: true | false]",
+            "location": "docs/decisions/",
+            "format": "[CHOOSE: MADR | Michael Nygard ADR | custom]"
+        },
+        "changelog": {
+            "enabled": "[CHOOSE: true | false]",
+            "format": "[CHOOSE: Keep a Changelog | auto-generated from commits]",
+            "location": "CHANGELOG.md"
+        }
+    },
+
+    "code_review_guidelines": {
+        "focus_areas": [
+            "Correctness — does it do what it claims?",
+            "Security — are there new attack surfaces?",
+            "Performance — are there obvious bottlenecks?",
+            "Maintainability — will the next person understand this?",
+            "Test coverage — are edge cases handled?"
+        ],
+        "anti_patterns_to_flag": [
+            "Business logic in controllers or UI components",
+            "Raw SQL with unsanitized user input",
+            "Hardcoded secrets, credentials, or environment-specific values",
+            "Functions longer than 50 lines without justification",
+            "Deeply nested conditionals (more than 3 levels)",
+            "Commented-out code committed to the repository"
+        ],
+        "tone": "Reviews are about the code, not the author. Be specific, constructive, and kind."
+    }
+}

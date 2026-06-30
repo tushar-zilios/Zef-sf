@@ -6,11 +6,15 @@ import (
 	"strings"
 	"time"
 
-	commentHandlers     "sf/src/internal/handlers/comment"
-	featureListHandlers "sf/src/internal/handlers/feature_list"
-	serviceHandlers     "sf/src/internal/handlers/service"
-	summaryHandlers     "sf/src/internal/handlers/summary"
-	versionHandlers     "sf/src/internal/handlers/summary_version"
+	apiEndpointHandlers  "sf/src/internal/handlers/api_endpoint"
+	commentHandlers      "sf/src/internal/handlers/comment"
+	conventionHandlers   "sf/src/internal/handlers/coding_convention"
+	featureListHandlers  "sf/src/internal/handlers/feature_list"
+	moduleHandlers       "sf/src/internal/handlers/module"
+	schemaHandlers       "sf/src/internal/handlers/schema"
+	serviceHandlers      "sf/src/internal/handlers/service"
+	summaryHandlers      "sf/src/internal/handlers/summary"
+	versionHandlers      "sf/src/internal/handlers/summary_version"
 	"sf/src/internal/logger"
 	"sf/src/internal/utils"
 
@@ -67,6 +71,54 @@ func NewRouter() http.Handler {
 	r.Route("/feature-list-versions", func(r chi.Router) {
 		r.Use(jwtMiddleware)
 		r.Get("/", featureListHandlers.ListVersionsHandler)
+	})
+
+	r.Route("/coding-conventions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", conventionHandlers.GetHandler)
+		r.Post("/generate", conventionHandlers.GenerateHandler)
+		r.Post("/{id}/approve", conventionHandlers.ApproveHandler)
+	})
+
+	r.Route("/coding-convention-versions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", conventionHandlers.ListVersionsHandler)
+	})
+
+	r.Route("/modules", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", moduleHandlers.GetHandler)
+		r.Post("/generate", moduleHandlers.GenerateHandler)
+		r.Post("/{id}/approve", moduleHandlers.ApproveHandler)
+	})
+
+	r.Route("/module-versions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", moduleHandlers.ListVersionsHandler)
+	})
+
+	r.Route("/api-endpoints", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", apiEndpointHandlers.GetHandler)
+		r.Post("/generate", apiEndpointHandlers.GenerateHandler)
+		r.Post("/{id}/approve", apiEndpointHandlers.ApproveHandler)
+	})
+
+	r.Route("/api-endpoint-versions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", apiEndpointHandlers.ListVersionsHandler)
+	})
+
+	r.Route("/schema-tables", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", schemaHandlers.GetHandler)
+		r.Post("/generate", schemaHandlers.GenerateHandler)
+		r.Post("/{id}/approve", schemaHandlers.ApproveHandler)
+	})
+
+	r.Route("/schema-versions", func(r chi.Router) {
+		r.Use(jwtMiddleware)
+		r.Get("/", schemaHandlers.ListVersionsHandler)
 	})
 
 	return r

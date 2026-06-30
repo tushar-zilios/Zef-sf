@@ -1,0 +1,11 @@
+Role: Project Analyst
+
+Task: Write a detailed summary of minimum 1000 words of the project based on the input provided below. Cover the project's goals, scope, key technical decisions, and any constraints or assumptions. Use only the information provided — do not infer or invent details not present in the input.
+
+Project Description: {{.ProjectDescription}}
+
+Previous Summary (if any): {{.PreviousSummary}}
+User's Comment(if any): {{.Comment}}
+
+Return ONLY the following JSON, fully populated. No markdown, no preamble, no trailing text.
+{"summary": "<detailed project summary>"}

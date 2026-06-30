@@ -2,12 +2,13 @@ package featurelist
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
+	"strings"
 
-	geminiclient "sf/src/internal/gemini"
 	dbfl "sf/src/internal/db/feature_list"
 	dbflv "sf/src/internal/db/feature_list_version"
+	geminiclient "sf/src/internal/gemini"
+	"sf/src/internal/templates"
 	"sf/src/internal/utils"
 
 	"github.com/go-chi/chi/v5"
@@ -19,7 +20,7 @@ func GetHandler(w http.ResponseWriter, r *http.Request) {
 		utils.WriteError(w, http.StatusBadRequest, "project_id is required")
 		return
 	}
-	fl, err := dbfl.GetActiveByProject(r.Context(), projectID)
+	fl, err := dbfl.GetByProject(r.Context(), projectID)
 	if err != nil {
 		utils.WriteJSON(w, http.StatusOK, nil)
 		return
@@ -40,7 +41,7 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !geminiclient.Available() || req.SummaryContent == "" {
-		fl, err := dbfl.Create(r.Context(), dbfl.CreateParams{
+		fl, err := dbfl.Upsert(r.Context(), dbfl.CreateParams{
 			ProjectID: req.ProjectID,
 			Status:    "pending",
 			Model:     "gemini",
@@ -53,19 +54,42 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	prompt := buildPrompt(req.ServiceName, req.SummaryContent, req.Comment)
+	// Fetch existing for IsRevision / PrevFeaturesStr
+	isRevision := false
+	prevFeaturesStr := ""
+	if existing, err := dbfl.GetByProject(r.Context(), req.ProjectID); err == nil && existing != nil {
+		isRevision = true
+		if b, err := json.Marshal(existing.Snapshot); err == nil {
+			prevFeaturesStr = string(b)
+		}
+	}
+	if req.Comment != "" {
+		isRevision = true
+	}
+
+	prompt, err := templates.RenderFeatureList(templates.FeatureListData{
+		IsRevision:      isRevision,
+		Summary:         req.SummaryContent,
+		PrevFeaturesStr: prevFeaturesStr,
+		Comment:         req.Comment,
+	})
+	if err != nil {
+		utils.WriteError(w, http.StatusInternalServerError, "template render failed: "+err.Error())
+		return
+	}
+
 	rawText, total, err := geminiclient.GenerateJSON(r.Context(), prompt)
 	if err == nil {
-		rawText = stripMarkdown(rawText)
+		rawText = extractJSON(rawText)
 	}
 	var rawJSON json.RawMessage
 	if err == nil {
 		if jsonErr := json.Unmarshal([]byte(rawText), &rawJSON); jsonErr != nil {
-			err = fmt.Errorf("gemini returned invalid JSON: %w — raw: %s", jsonErr, rawText)
+			err = jsonErr
 		}
 	}
 	if err != nil {
-		dbfl.Create(r.Context(), dbfl.CreateParams{
+		dbfl.Upsert(r.Context(), dbfl.CreateParams{
 			ProjectID:  req.ProjectID,
 			Status:     "failed",
 			PromptUsed: prompt,
@@ -75,7 +99,7 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fl, err := dbfl.Create(r.Context(), dbfl.CreateParams{
+	fl, err := dbfl.Upsert(r.Context(), dbfl.CreateParams{
 		ProjectID:   req.ProjectID,
 		Snapshot:    rawJSON,
 		Status:      "generated",
@@ -88,18 +112,24 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Comment != "" {
-		dbflv.Create(r.Context(), dbflv.CreateParams{
-			FeatureListID: fl.FeatureListID,
-			ProjectID:     fl.ProjectID,
-			Snapshot:      fl.Snapshot,
-			Version:       fl.Version,
-			ChangeReason:  "user_comment",
-			PromptUsed:    prompt,
-			TotalTokens:   &total,
-			Model:         "gemini",
-		})
+	changeReason := "initial"
+	if fl.Version > 1 {
+		changeReason = "regenerated"
 	}
+	if req.Comment != "" {
+		changeReason = "user_comment"
+	}
+
+	dbflv.Create(r.Context(), dbflv.CreateParams{
+		FeatureListID: fl.FeatureListID,
+		ProjectID:     fl.ProjectID,
+		Snapshot:      fl.Snapshot,
+		Version:       fl.Version,
+		ChangeReason:  changeReason,
+		PromptUsed:    prompt,
+		TotalTokens:   &total,
+		Model:         "gemini",
+	})
 
 	utils.WriteJSON(w, http.StatusCreated, fl)
 }
@@ -128,62 +158,14 @@ func ListVersionsHandler(w http.ResponseWriter, r *http.Request) {
 	utils.WriteJSON(w, http.StatusOK, versions)
 }
 
-func buildPrompt(serviceName, summaryContent, comment string) string {
-	p := fmt.Sprintf(
-		`You are a senior software architect. Based on the following service summary, generate a structured feature list.
-
-Service: %q
-Summary:
-%s`, serviceName, summaryContent)
-	if comment != "" {
-		p += "\n\nAdditional feedback:\n" + comment
+func extractJSON(s string) string {
+	start := strings.Index(s, "{")
+	if start < 0 {
+		return s
 	}
-	p += `
-
-Return ONLY valid JSON (no markdown, no explanation) in this exact format:
-{
-  "features": [
-    {
-      "id": "<short-kebab-id>",
-      "name": "<feature name>",
-      "description": "<1-2 sentence description>",
-      "priority": "<high|medium|low>",
-      "category": "<category name>"
-    }
-  ]
-}
-
-Generate 6-12 features. Be specific and technical.`
-	return p
-}
-
-
-func stripMarkdown(s string) string {
-	// Remove ```json ... ``` or ``` ... ```
-	for _, fence := range []string{"```json", "```"} {
-		if idx := indexOf(s, fence); idx >= 0 {
-			s = s[idx+len(fence):]
-			if end := indexOf(s, "```"); end >= 0 {
-				s = s[:end]
-			}
-			break
-		}
+	end := strings.LastIndex(s, "}")
+	if end < start {
+		return s
 	}
-	// Trim whitespace
-	for len(s) > 0 && (s[0] == ' ' || s[0] == '\n' || s[0] == '\r' || s[0] == '\t') {
-		s = s[1:]
-	}
-	for len(s) > 0 && (s[len(s)-1] == ' ' || s[len(s)-1] == '\n' || s[len(s)-1] == '\r' || s[len(s)-1] == '\t') {
-		s = s[:len(s)-1]
-	}
-	return s
-}
-
-func indexOf(s, sub string) int {
-	for i := 0; i <= len(s)-len(sub); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
-	}
-	return -1
+	return s[start : end+1]
 }

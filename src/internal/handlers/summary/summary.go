@@ -1,11 +1,13 @@
 package summary
 
 import (
-	"fmt"
+	"encoding/json"
 	"net/http"
+	"strings"
 
-	geminiclient "sf/src/internal/gemini"
 	dbsummary "sf/src/internal/db/summary"
+	geminiclient "sf/src/internal/gemini"
+	"sf/src/internal/templates"
 	"sf/src/internal/utils"
 
 	"github.com/go-chi/chi/v5"
@@ -52,16 +54,28 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promptBase := fmt.Sprintf(
-		"You are a senior software architect. Generate a concise, structured technical summary for a service called %q.\n\nDescription provided by the engineer:\n%s",
-		req.ServiceName, req.Description,
-	)
-	if req.Comment != "" {
-		promptBase += "\n\nAdditional feedback to incorporate:\n" + req.Comment
+	// Fetch existing summary for PreviousSummary field
+	prevContent := ""
+	if existing, err := dbsummary.GetActiveByService(r.Context(), req.ServiceID); err == nil {
+		prevContent = existing.Content
 	}
-	prompt := promptBase + "\n\nThe summary should cover:\n1. Purpose and responsibilities\n2. Key technical characteristics\n3. Integration points (if inferable)\n4. Potential risks or considerations\n\nWrite in clear, professional prose. 150–250 words. No bullet lists."
 
-	content, total, promptTok, completionTok, err := geminiclient.GenerateText(r.Context(), prompt)
+	projectDesc := req.Description
+	if req.ServiceName != "" {
+		projectDesc = req.ServiceName + ": " + req.Description
+	}
+
+	prompt, err := templates.RenderSummary(templates.SummaryData{
+		ProjectDescription: projectDesc,
+		PreviousSummary:    prevContent,
+		Comment:            req.Comment,
+	})
+	if err != nil {
+		utils.WriteError(w, http.StatusInternalServerError, "template render failed: "+err.Error())
+		return
+	}
+
+	rawText, total, promptTok, completionTok, err := geminiclient.GenerateText(r.Context(), prompt)
 	if err != nil {
 		dbsummary.Create(r.Context(), dbsummary.CreateParams{
 			ServiceID:  req.ServiceID,
@@ -73,6 +87,9 @@ func GenerateHandler(w http.ResponseWriter, r *http.Request) {
 		utils.WriteError(w, http.StatusInternalServerError, "gemini call failed: "+err.Error())
 		return
 	}
+
+	// Parse {"summary": "..."} response
+	content := extractSummary(rawText)
 
 	changeReason := "regenerated"
 	if req.Comment != "" {
@@ -108,3 +125,27 @@ func ApproveHandler(w http.ResponseWriter, r *http.Request) {
 	utils.WriteJSON(w, http.StatusOK, s)
 }
 
+// extractSummary parses {"summary": "..."} from Gemini response.
+// Falls back to raw text if JSON parsing fails.
+func extractSummary(raw string) string {
+	cleaned := extractJSON(raw)
+	var envelope struct {
+		Summary string `json:"summary"`
+	}
+	if err := json.Unmarshal([]byte(cleaned), &envelope); err == nil && envelope.Summary != "" {
+		return envelope.Summary
+	}
+	return raw
+}
+
+func extractJSON(s string) string {
+	start := strings.Index(s, "{")
+	if start < 0 {
+		return s
+	}
+	end := strings.LastIndex(s, "}")
+	if end < start {
+		return s
+	}
+	return s[start : end+1]
+}
