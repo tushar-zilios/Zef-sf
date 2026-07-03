@@ -28,7 +28,7 @@ func Load() (*Config, error) {
 
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "8085"
+		port = "8091"
 	}
 
 	return &Config{
