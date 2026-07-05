@@ -135,7 +135,7 @@ func jwtMiddleware(next http.Handler) http.Handler {
 				return
 			}
 			rawToken = parts[1]
-		} else {
+		} else if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 			rawToken = r.URL.Query().Get("token")
 		}
 		if rawToken == "" {

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ import (
 func getJWTSecret() []byte {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
-		return []byte("zef-super-secret-jwt-key-change-in-production")
+		log.Fatal("JWT_SECRET environment variable must be set")
 	}
 	return []byte(secret)
 }
